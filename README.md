@@ -95,7 +95,9 @@ The collection uses Cosine distance. Its vector dimension is obtained from the a
 
 ## Search and Document Filtering
 
-Gemini embeds each question. Qdrant performs cosine similarity search and optionally filters points by one or multiple `documentId` payload values. Search results include text, metadata, and a similarity score.
+Each browser tab has a DocuMind session ID. The frontend sends it in the `X-Documind-Session` header for document and chat requests. The backend lists and resolves only completed PDFs uploaded under that session, then filters Qdrant retrieval to those document IDs (and to the selected subset, when selected). Results are also checked against the allowed IDs before being sent to Gemini, so older vectors stored in Qdrant are not used as answer context.
+
+Gemini embeds each question. Qdrant performs cosine similarity search and filters points by one or multiple `documentId` payload values. Search results include text, metadata, and a similarity score.
 
 ## Install and Run
 

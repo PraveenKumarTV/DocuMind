@@ -10,6 +10,7 @@ const { answerQuestion } = require('../backend/services/ragService');
 
 describe('Educational RAG response', () => {
   beforeEach(() => {
+    mockEmbedText.mockClear();
     mockSearchChunks.mockReset();
     mockGenerateText.mockClear();
   });
@@ -38,10 +39,29 @@ describe('Educational RAG response', () => {
     mockSearchChunks.mockResolvedValue([]);
     await answerQuestion('What is in this PDF?', ['d1']);
     const [prompt, instruction] = mockGenerateText.mock.calls[0];
-    expect(prompt).toContain('ONLY the retrieved context from those selected documents');
+    expect(prompt).toContain('Use ONLY retrieved context from the PDFs uploaded in this user\'s current session');
     expect(prompt).toContain('Do not use outside knowledge');
-    expect(instruction).toContain('Do not provide general-knowledge additions');
+    expect(instruction).toContain('Never use stored documents from another session or general knowledge');
     expect(mockGenerateText).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not search or generate an answer when the session has no available PDFs', async () => {
+    const result = await answerQuestion('What does the document say?', []);
+    expect(result.answer).toContain('No completed PDFs have been uploaded in this session');
+    expect(mockEmbedText).not.toHaveBeenCalled();
+    expect(mockSearchChunks).not.toHaveBeenCalled();
+    expect(mockGenerateText).not.toHaveBeenCalled();
+  });
+
+  test('drops any search result outside the authorized document IDs', async () => {
+    mockSearchChunks.mockResolvedValue([
+      { id: 'allowed', text: 'Allowed session document content.', metadata: { documentId: 'd1', filename: 'session.pdf', pageNumber: 1 }, score: 0.9 },
+      { id: 'other', text: 'Private content from another session.', metadata: { documentId: 'd2', filename: 'other.pdf', pageNumber: 1 }, score: 0.99 }
+    ]);
+    const result = await answerQuestion('What does it say?', ['d1']);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('Allowed session document content.');
+    expect(mockGenerateText.mock.calls[0][0]).not.toContain('Private content from another session.');
+    expect(result.sources.map(source => source.documentId)).toEqual(['d1']);
   });
 
   test('allows general knowledge when PDF contains only A1 question text', async () => {

@@ -14,6 +14,7 @@ async function upload(req, res, next) {
   const filePath = req.file.path;
   const metadata = {
     id: documentId,
+    sessionId: req.sessionId,
     filename: req.file.originalname,
     uploadedAt: new Date().toISOString(),
     pageCount: null,
@@ -65,18 +66,22 @@ async function upload(req, res, next) {
 }
 
 function list(req, res) {
-  res.json({ success: true, documents: [...documents.values()].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)) });
+  const sessionDocuments = [...documents.values()]
+    .filter(document => document.sessionId === req.sessionId)
+    .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+  res.json({ success: true, documents: sessionDocuments });
 }
 
 function getOne(req, res) {
   const document = documents.get(req.params.id);
-  if (!document) return res.status(404).json({ success: false, error: 'Document not found' });
+  if (!document || document.sessionId !== req.sessionId) return res.status(404).json({ success: false, error: 'Document not found' });
   res.json({ success: true, document });
 }
 
 async function remove(req, res, next) {
   try {
-    if (!documents.has(req.params.id)) return res.status(404).json({ success: false, error: 'Document not found' });
+    const document = documents.get(req.params.id);
+    if (!document || document.sessionId !== req.sessionId) return res.status(404).json({ success: false, error: 'Document not found' });
     await deleteDocumentVectors(req.params.id);
     documents.delete(req.params.id);
     res.json({ success: true, message: 'Document deleted' });

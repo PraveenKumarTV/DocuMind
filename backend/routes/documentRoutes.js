@@ -3,6 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const documentController = require('../controllers/documentController');
+const { requireSessionContext } = require('../middleware/sessionContext');
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -27,6 +28,7 @@ const upload = multer({
 });
 
 const router = express.Router();
+router.use(requireSessionContext);
 router.post('/upload', upload.single('pdf'), documentController.upload);
 router.get('/', documentController.list);
 router.get('/:id', documentController.getOne);

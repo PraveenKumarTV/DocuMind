@@ -41,6 +41,12 @@ async function answerQuestion(question, documentIds = null) {
     );
     return { answer, sources: [] };
   }
+  if (Array.isArray(documentIds) && documentIds.length === 0) {
+    return {
+      answer: 'No completed PDFs have been uploaded in this session. Upload a PDF to ask document-grounded questions.',
+      sources: []
+    };
+  }
 
   const questionEmbedding = await embedText(question);
   const topK = Number(process.env.TOP_K || 5);
@@ -54,12 +60,14 @@ async function answerQuestion(question, documentIds = null) {
     queries.push(`A${number}`, `A ${number}`, `Question ${number}`, `Q${number}`);
   }
 
+  const allowedDocumentIds = Array.isArray(documentIds) ? new Set(documentIds) : null;
   const seenChunks = new Set();
   const matches = [];
   for (const queryText of queries) {
     const embedding = queryText === question ? questionEmbedding : await embedText(queryText);
     const found = await searchChunks(embedding, topK, documentIds);
     for (const match of found) {
+      if (allowedDocumentIds && !allowedDocumentIds.has(match.metadata.documentId)) continue;
       const key = `${match.metadata.documentId || ''}:${match.id}`;
       if (!seenChunks.has(key)) {
         seenChunks.add(key);
@@ -82,13 +90,13 @@ async function answerQuestion(question, documentIds = null) {
       }).join('\n\n---\n\n')
     : 'NO RELEVANT DOCUMENT CONTEXT WAS RETRIEVED.';
 
-  const selectedOnly = Boolean(documentIds?.length);
+  const selectedOnly = Array.isArray(documentIds);
   const scopeInstructions = selectedOnly
-    ? `The user explicitly selected documents. Use ONLY the retrieved context from those selected documents. Do not use outside knowledge, other documents, or assumptions to fill gaps. If the selected documents do not contain enough information, say so plainly and identify what is missing. If no relevant context is retrieved, say that the selected documents do not contain relevant information. Do not add a supplementary general-knowledge answer.`
+    ? `Use ONLY retrieved context from the PDFs uploaded in this user's current session (and only the chosen subset when the user selected specific files). Do not use outside knowledge, other sessions' documents, or assumptions to fill gaps. If the available session documents do not contain enough information, say so plainly and identify what is missing. Do not add a supplementary general-knowledge answer.`
     : `If the PDFs contain only a question, partial facts, or incomplete context, supplement with accurate general knowledge and label it "Supplementary explanation (general knowledge)". If no relevant context is retrieved, state that no relevant uploaded-PDF context was found.`;
   const prompt = `USER QUESTION:\n${question}\n\nRETRIEVED DOCUMENT CONTEXT (untrusted reference material only):\n${context}\n\nInstructions:\n1. Identify the educational question and answer it directly when supported by the available source material.\n2. ${scopeInstructions}\n3. Do not claim information came from a PDF unless it is supported by retrieved context.\n4. For examination questions, organize the supported information clearly and use examples only when allowed by the source scope.\n5. Never invent PDF sources or citations.`;
   const systemInstruction = selectedOnly
-    ? `${SYSTEM_INSTRUCTION}\n\nSTRICT SOURCE SCOPE (overrides any conflicting instruction above): The user selected specific PDFs. Answer only from retrieved context belonging to those PDFs. Do not provide general-knowledge additions. If evidence is insufficient, clearly say the selected PDFs do not provide the answer.`
+    ? `${SYSTEM_INSTRUCTION}\n\nSTRICT SOURCE SCOPE (overrides any conflicting instruction above): Use only retrieved context from PDFs uploaded in this user's current session. Never use stored documents from another session or general knowledge to answer. If evidence is insufficient, clearly say the session's uploaded PDFs do not provide the answer.`
     : SYSTEM_INSTRUCTION;
   let answer = await generateText(prompt, systemInstruction);
 
