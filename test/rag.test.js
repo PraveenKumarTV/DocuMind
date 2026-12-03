@@ -34,9 +34,19 @@ describe('Educational RAG response', () => {
     expect(result.sources[0]).toMatchObject({ documentId: 'd1', filename: 'fog.pdf', pageNumber: 4 });
   });
 
+  test('keeps answers strictly within selected document context', async () => {
+    mockSearchChunks.mockResolvedValue([]);
+    await answerQuestion('What is in this PDF?', ['d1']);
+    const [prompt, instruction] = mockGenerateText.mock.calls[0];
+    expect(prompt).toContain('ONLY the retrieved context from those selected documents');
+    expect(prompt).toContain('Do not use outside knowledge');
+    expect(instruction).toContain('Do not provide general-knowledge additions');
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+  });
+
   test('allows general knowledge when PDF contains only A1 question text', async () => {
     mockSearchChunks.mockResolvedValue([{ id: 'c1', text: 'A1. When a node is said to be a fog node?', metadata: { documentId: 'd1', filename: 'fog.pdf', pageNumber: 2 }, score: 0.88 }]);
-    const result = await answerQuestion('Give me the answer for A1 in the fog computing PDF', ['d1']);
+    const result = await answerQuestion('Give me the answer for A1 in the fog computing PDF');
     const prompt = mockGenerateText.mock.calls[0][0];
     expect(prompt).toContain('A1');
     expect(prompt).toContain('A1. When a node');
@@ -65,7 +75,7 @@ describe('Educational RAG response', () => {
       .mockResolvedValueOnce('The document only contains the question and does not provide the answer.')
       .mockResolvedValueOnce('Direct answer: A fog node is a node that provides fog-computing services near edge devices.\n\nSupplementary explanation (general knowledge): ...');
 
-    const result = await answerQuestion('Explain A1', ['d1']);
+    const result = await answerQuestion('Explain A1');
 
     expect(mockGenerateText).toHaveBeenCalledTimes(2);
     expect(mockGenerateText.mock.calls[1][0]).toContain('complete educational answer');

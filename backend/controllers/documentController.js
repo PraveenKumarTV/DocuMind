@@ -3,8 +3,8 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const { extractPdf, removeFile } = require('../services/pdfService');
 const { chunkDocument } = require('../services/chunkService');
-const { embedTexts } = require('../services/embeddingService');
-const { addChunks, deleteDocumentVectors } = require('../services/vectorService');
+const { embedText } = require('../services/embeddingService');
+const { insertChunks, getIndexedChunkIndexes, deleteDocumentVectors } = require('../services/vectorService');
 
 const documents = new Map();
 
@@ -28,9 +28,31 @@ async function upload(req, res, next) {
     metadata.pageCount = extracted.pageCount;
     const chunks = chunkDocument(documentId, req.file.originalname, extracted.text, extracted.pageCount);
     chunks.forEach(chunk => { chunk.uploadedAt = metadata.uploadedAt; });
-    const embeddings = await embedTexts(chunks.map(chunk => chunk.text));
-    await addChunks(chunks, embeddings);
+
     metadata.chunkCount = chunks.length;
+    metadata.processedChunks = 0;
+    metadata.remainingChunks = chunks.length;
+
+    let indexedIndexes;
+    try {
+      indexedIndexes = await getIndexedChunkIndexes(documentId);
+    } catch (error) {
+      indexedIndexes = new Set();
+    }
+
+    for (const chunk of chunks) {
+      if (indexedIndexes.has(chunk.chunkIndex)) {
+        metadata.processedChunks += 1;
+        continue;
+      }
+
+      const vector = await embedText(chunk.text);
+      await insertChunks([chunk], [vector]);
+      metadata.processedChunks += 1;
+      metadata.remainingChunks = chunks.length - metadata.processedChunks;
+      console.log(`Ingestion ${metadata.filename}: ${metadata.processedChunks}/${chunks.length} chunks, ${metadata.remainingChunks} remaining`);
+    }
+
     metadata.status = 'completed';
     await removeFile(filePath);
     res.status(201).json({ success: true, document: metadata });

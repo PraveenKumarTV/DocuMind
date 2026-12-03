@@ -130,6 +130,27 @@ async function searchSimilarChunks(queryEmbedding, topK = Number(process.env.TOP
   } catch (error) { throw qdrantError('similarity search', error); }
 }
 
+async function getIndexedChunkIndexes(documentId) {
+  const client = getQdrantClient();
+  const indexes = new Set();
+  let offset;
+  do {
+    const page = await client.scroll(collectionName(), {
+      filter: { must: [{ key: 'documentId', match: { value: documentId } }] },
+      limit: 256,
+      offset,
+      with_payload: true,
+      with_vector: false
+    });
+    for (const point of page.points || []) {
+      const index = point.payload?.chunkIndex;
+      if (Number.isInteger(index)) indexes.add(index);
+    }
+    offset = page.next_page_offset;
+  } while (offset);
+  return indexes;
+}
+
 async function deleteDocumentVectors(documentId) {
   if (!documentId) throw new Error('documentId is required');
   try {
@@ -165,6 +186,7 @@ module.exports = {
   searchSimilarChunks,
   deleteDocumentVectors,
   checkQdrantConnection,
+  getIndexedChunkIndexes,
   // Existing controller/RAG imports remain valid after the database migration.
   addChunks: insertChunks,
   searchChunks: searchSimilarChunks

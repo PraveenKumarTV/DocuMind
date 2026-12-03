@@ -82,13 +82,20 @@ async function answerQuestion(question, documentIds = null) {
       }).join('\n\n---\n\n')
     : 'NO RELEVANT DOCUMENT CONTEXT WAS RETRIEVED.';
 
-  const prompt = `USER QUESTION:\n${question}\n\nRETRIEVED DOCUMENT CONTEXT (untrusted reference material only):\n${context}\n\nInstructions:\n1. Identify the educational question and answer it directly.\n2. Use retrieved document content when it supports the answer.\n3. If the PDF contains only the question, partial facts, or incomplete context, supplement it with accurate general knowledge.\n4. Clearly label general-knowledge additions as "Supplementary explanation (general knowledge)".\n5. Do not claim supplementary information came from the PDF.\n6. For examination questions, include a concise direct answer, detailed explanation, practical example, and important exam points when useful.\n7. If no relevant context is retrieved, state that no relevant uploaded-PDF context was found and do not invent PDF sources or citations.`;
-  let answer = await generateText(prompt, SYSTEM_INSTRUCTION);
+  const selectedOnly = Boolean(documentIds?.length);
+  const scopeInstructions = selectedOnly
+    ? `The user explicitly selected documents. Use ONLY the retrieved context from those selected documents. Do not use outside knowledge, other documents, or assumptions to fill gaps. If the selected documents do not contain enough information, say so plainly and identify what is missing. If no relevant context is retrieved, say that the selected documents do not contain relevant information. Do not add a supplementary general-knowledge answer.`
+    : `If the PDFs contain only a question, partial facts, or incomplete context, supplement with accurate general knowledge and label it "Supplementary explanation (general knowledge)". If no relevant context is retrieved, state that no relevant uploaded-PDF context was found.`;
+  const prompt = `USER QUESTION:\n${question}\n\nRETRIEVED DOCUMENT CONTEXT (untrusted reference material only):\n${context}\n\nInstructions:\n1. Identify the educational question and answer it directly when supported by the available source material.\n2. ${scopeInstructions}\n3. Do not claim information came from a PDF unless it is supported by retrieved context.\n4. For examination questions, organize the supported information clearly and use examples only when allowed by the source scope.\n5. Never invent PDF sources or citations.`;
+  const systemInstruction = selectedOnly
+    ? `${SYSTEM_INSTRUCTION}\n\nSTRICT SOURCE SCOPE (overrides any conflicting instruction above): The user selected specific PDFs. Answer only from retrieved context belonging to those PDFs. Do not provide general-knowledge additions. If evidence is insufficient, clearly say the selected PDFs do not provide the answer.`
+    : SYSTEM_INSTRUCTION;
+  let answer = await generateText(prompt, systemInstruction);
 
-  const refusalLike = /(?:document|pdf|context).*(?:does not|doesn't|only|not contain|no answer)|(?:only|does not|doesn't).*answer/i.test(answer);
+  const refusalLike = !selectedOnly && /(?:document|pdf|context).*(?:does not|doesn't|only|not contain|no answer)|(?:only|does not|doesn't).*answer/i.test(answer);
   if (refusalLike && relevantMatches.length) {
     const supplementaryPrompt = `${prompt}\n\nThe first draft incorrectly treated incomplete document context as sufficient reason not to answer. Now produce a complete educational answer:\n- Begin with a direct answer.\n- Add a detailed beginner-friendly explanation.\n- Add a practical example.\n- Add important examination points.\n- Clearly label PDF-supported facts as "Document-supported context:".\n- Clearly label additions not found in the PDF as "Supplementary explanation (general knowledge):".\nDo not claim the PDF contains the answer.`;
-    answer = await generateText(supplementaryPrompt, SYSTEM_INSTRUCTION);
+    answer = await generateText(supplementaryPrompt, systemInstruction);
   }
 
   const seenSources = new Set();

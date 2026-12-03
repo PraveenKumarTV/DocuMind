@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocuMind</title><link rel="stylesheet" href="style.css">
+  <title>DocuMind</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="documents.css">
 </head>
 <body>
   <div class="app-shell">
@@ -10,7 +10,12 @@
       <div class="brand"><div class="logo">D</div><span>DocuMind</span></div>
       <button class="new-chat" id="newChat"><span>＋</span> New Chat</button>
       <section class="documents-section">
-        <div class="section-heading"><span>Documents</span><span class="count" id="documentCount">0</span></div>
+        <div class="section-heading"><span>Stored documents</span><span class="count" id="documentCount">0</span></div>
+        <p class="documents-hint">Select files to limit answers to their contents.</p>
+        <div class="selection-tools" aria-label="Document selection">
+          <button id="selectAllDocuments" type="button">Select all</button>
+          <button id="clearDocumentSelection" type="button">Clear</button>
+        </div>
         <div id="documentList" class="document-list"></div>
         <div class="upload-zone" id="uploadZone">
           <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
@@ -33,7 +38,7 @@
         <div class="messages" id="messages"></div>
       </section>
       <footer class="composer-wrap">
-        <div class="scope-bar" id="scopeBar"><span>Search across</span><strong id="scopeLabel">All documents</strong></div>
+        <div class="scope-bar" id="scopeBar" aria-live="polite"><span>Answering from</span><strong id="scopeLabel">All stored documents</strong></div>
         <form class="composer" id="chatForm">
           <textarea id="questionInput" rows="1" placeholder="Ask a question about your documents..."></textarea>
           <button class="send-button" id="sendButton" type="submit" aria-label="Send message">➤</button>

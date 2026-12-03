@@ -8,13 +8,42 @@ function transientError(error) {
   return status === 429 || status === 408 || (typeof status === 'number' && status >= 500);
 }
 
-async function withRetry(operation, attempts = 3) {
+function permanentError(error) {
+  const status = error?.status || error?.statusCode || error?.response?.status;
+  if ([400, 401, 403, 404].includes(Number(status))) return true;
+  const message = String(error?.message || '').toLowerCase();
+  return message.includes('api key') || message.includes('invalid model') || message.includes('model not found');
+}
+
+function retryDelayMs(error) {
+  const details = error?.errorDetails || error?.details || error?.response?.data?.error?.details;
+  if (Array.isArray(details)) {
+    for (const detail of details) {
+      const delay = detail?.retryDelay || detail?.retry_delay;
+      if (typeof delay === 'string' && /^\d+(\.\d+)?s$/i.test(delay)) return Math.ceil(parseFloat(delay) * 1000);
+      if (typeof delay === 'number') return Math.ceil(delay * 1000);
+    }
+  }
+  const header = error?.response?.headers?.['retry-after'] || error?.headers?.['retry-after'];
+  if (header && /^\d+$/.test(String(header))) return Number(header) * 1000;
+  const message = String(error?.message || error?.response?.data?.error?.message || '');
+  const match = message.match(/retry(?: in)?(?:Delay)?[:=]?\s*["']?(\d+(?:\.\d+)?)s/i);
+  if (match) return Math.ceil(Number(match[1]) * 1000);
+  return null;
+}
+
+async function withRetry(operation, attempts = Number(process.env.GEMINI_MAX_RETRIES || 5)) {
+  const maxAttempts = Math.max(1, attempts);
   let lastError;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try { return await operation(); } catch (error) {
       lastError = error;
-      if (!transientError(error) || attempt === attempts - 1) throw error;
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+      if (permanentError(error) || !transientError(error) || attempt === maxAttempts) throw error;
+      const suggested = retryDelayMs(error);
+      const backoff = suggested || (1000 * (2 ** (attempt - 1)));
+      const capped = Math.min(backoff, Number(process.env.GEMINI_MAX_RETRY_DELAY_MS || 60000));
+      console.warn(`Gemini retry ${attempt}/${maxAttempts - 1} in ${capped}ms: HTTP ${error?.status || error?.statusCode || '429/5xx'}`);
+      await new Promise(resolve => setTimeout(resolve, capped));
     }
   }
   throw lastError;
