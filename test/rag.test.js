@@ -10,6 +10,9 @@ const { answerQuestion } = require('../backend/services/ragService');
 
 describe('Educational RAG response', () => {
   beforeEach(() => {
+    process.env.TOP_K = '5';
+    process.env.ENABLE_RERANK = 'false';
+    process.env.ENABLE_QUERY_EXPANSION = 'false';
     mockEmbedText.mockClear();
     mockSearchChunks.mockReset();
     mockGenerateText.mockClear();
@@ -37,12 +40,10 @@ describe('Educational RAG response', () => {
 
   test('keeps answers strictly within selected document context', async () => {
     mockSearchChunks.mockResolvedValue([]);
-    await answerQuestion('What is in this PDF?', ['d1']);
-    const [prompt, instruction] = mockGenerateText.mock.calls[0];
-    expect(prompt).toContain('Use ONLY retrieved context from the PDFs uploaded in this user\'s current session');
-    expect(prompt).toContain('Do not use outside knowledge');
-    expect(instruction).toContain('Never use stored documents from another session or general knowledge');
-    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+    const result = await answerQuestion('What is in this PDF?', ['d1']);
+    expect(result.answer).toContain('selected PDFs do not provide enough relevant information');
+    expect(result.sources).toEqual([]);
+    expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
   test('does not search or generate an answer when the session has no available PDFs', async () => {
@@ -62,6 +63,18 @@ describe('Educational RAG response', () => {
     expect(mockGenerateText.mock.calls[0][0]).toContain('Allowed session document content.');
     expect(mockGenerateText.mock.calls[0][0]).not.toContain('Private content from another session.');
     expect(result.sources.map(source => source.documentId)).toEqual(['d1']);
+  });
+
+  test('keeps exact-keyword matches below the dense similarity threshold', async () => {
+    process.env.RAG_MIN_SCORE = '0.25';
+    mockSearchChunks.mockResolvedValue([{
+      id: 'exact-code', text: 'RFC 9110 specifies HTTP semantics.',
+      metadata: { documentId: 'd1', filename: 'protocols.pdf', pageNumber: 8 },
+      score: 0.1, keywordScore: 4.2
+    }]);
+    const result = await answerQuestion('What does RFC 9110 specify?', ['d1']);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('RFC 9110 specifies HTTP semantics.');
+    expect(result.sources[0].pageNumber).toBe(8);
   });
 
   test('allows general knowledge when PDF contains only A1 question text', async () => {
@@ -84,8 +97,8 @@ describe('Educational RAG response', () => {
   test('does not invent PDF sources for unrelated empty retrieval', async () => {
     mockSearchChunks.mockResolvedValue([]);
     const result = await answerQuestion('Explain quantum chemistry', ['d1']);
-    expect(mockGenerateText).toHaveBeenCalled();
-    expect(mockGenerateText.mock.calls[0][0]).toContain('NO RELEVANT DOCUMENT CONTEXT');
+    expect(mockGenerateText).not.toHaveBeenCalled();
+    expect(result.answer).toContain('selected PDFs do not provide enough relevant information');
     expect(result.sources).toEqual([]);
   });
 
@@ -100,5 +113,45 @@ describe('Educational RAG response', () => {
     expect(mockGenerateText).toHaveBeenCalledTimes(2);
     expect(mockGenerateText.mock.calls[1][0]).toContain('complete educational answer');
     expect(result.answer).toContain('Supplementary explanation');
+  });
+
+  test('uses the single structured Gemini scoring call to rerank a wider candidate pool', async () => {
+    process.env.ENABLE_RERANK = 'true';
+    process.env.TOP_K = '1';
+    mockSearchChunks.mockResolvedValue([
+      { id: 'weak', text: 'General cloud computing overview.', metadata: { documentId: 'd1', filename: 'notes.pdf', pageNumber: 1 }, score: 0.9 },
+      { id: 'strong', text: 'Fog computing places compute nodes close to users.', metadata: { documentId: 'd1', filename: 'notes.pdf', pageNumber: 2 }, score: 0.7 }
+    ]);
+    mockGenerateText
+      .mockResolvedValueOnce('{"scores":[{"id":"weak","score":2},{"id":"strong","score":9}]}')
+      .mockResolvedValueOnce('Fog computing places compute nodes close to users.');
+
+    const result = await answerQuestion('What is a fog node?', ['d1']);
+    expect(mockSearchChunks.mock.calls[0][1]).toBe(Number(process.env.RERANK_CANDIDATES || 15));
+    expect(mockGenerateText).toHaveBeenCalledTimes(2);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('Score each chunk');
+    expect(result.sources[0].pageNumber).toBe(2);
+  });
+
+  test('expands complex questions with one Gemini query call and embeds the returned subqueries', async () => {
+    process.env.ENABLE_QUERY_EXPANSION = 'true';
+    mockSearchChunks.mockResolvedValue([]);
+    mockGenerateText
+      .mockResolvedValueOnce('{"queries":["edge computing latency","cloud computing scalability"]}')
+      .mockResolvedValueOnce('The documents contain no relevant context.');
+
+    await answerQuestion('Compare edge and cloud computing. How do latency and scalability differ?');
+    expect(mockGenerateText.mock.calls[0][0]).toContain('Create 2 or 3 concise');
+    expect(mockGenerateText).toHaveBeenCalledTimes(2);
+    expect(mockEmbedText.mock.calls.map(call => call[0])).toEqual(expect.arrayContaining(['edge computing latency', 'cloud computing scalability']));
+    expect(mockSearchChunks).toHaveBeenCalledTimes(3);
+  });
+
+  test('deterministically expands exam labels without an LLM expansion call', async () => {
+    mockSearchChunks.mockResolvedValue([]);
+    await answerQuestion('Explain A1');
+    const embeddedQueries = mockEmbedText.mock.calls.map(call => call[0]);
+    expect(embeddedQueries).toEqual(expect.arrayContaining(['A1', 'Q1', 'Question 1', 'A 1']));
+    expect(mockGenerateText.mock.calls[0][0]).toContain('NO RELEVANT DOCUMENT CONTEXT');
   });
 });

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocuMind</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="documents.css">
+  <title>DocuMind</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="documents.css"><link rel="stylesheet" href="rag-features.css">
 </head>
 <body>
   <div class="app-shell">
@@ -28,7 +28,25 @@
     </aside>
 
     <main class="main">
-      <header class="topbar"><div><p class="eyebrow">AI document assistant</p><h1 id="chatTitle">New conversation</h1></div><button class="menu-button" id="clearChat" title="Clear chat">···</button></header>
+      <header class="topbar"><div><p class="eyebrow">AI document assistant</p><h1 id="chatTitle">New conversation</h1></div><div class="topbar-actions"><button class="rag-info-button" id="ragFeaturesButton" type="button" aria-haspopup="dialog" aria-controls="ragFeaturesDialog"><span aria-hidden="true">✦</span> Core features</button><button class="menu-button" id="clearChat" title="Clear chat">···</button></div></header>
+      <dialog class="rag-features-dialog" id="ragFeaturesDialog" aria-labelledby="ragFeaturesTitle">
+        <div class="rag-features">
+          <div class="rag-features-dialog-top">
+            <div class="rag-features-heading">
+              <span class="rag-features-kicker">Behind the answers</span>
+              <h2 id="ragFeaturesTitle">How DocuMind uses RAG</h2>
+            </div>
+            <button class="rag-features-close" id="closeRagFeatures" type="button" aria-label="Close core features">×</button>
+          </div>
+          <p class="rag-features-intro">RAG finds useful passages in your PDFs, then uses those passages to shape an answer.</p>
+          <ul class="rag-feature-list">
+            <li><span class="rag-feature-icon" aria-hidden="true">⌘</span><span><strong>Structure-aware reading</strong><small>Sections, exam questions, and tables stay together with page context.</small></span></li>
+            <li><span class="rag-feature-icon" aria-hidden="true">⌕</span><span><strong>Meaning + exact matches</strong><small>Semantic search combines with keyword matching for codes and key terms.</small></span></li>
+            <li><span class="rag-feature-icon" aria-hidden="true">↗</span><span><strong>Relevant passages first</strong><small>Candidate passages are checked for question relevance before answering.</small></span></li>
+            <li><span class="rag-feature-icon" aria-hidden="true">✓</span><span><strong>Answers stay in scope</strong><small>Sources are limited to your session and selected PDFs.</small></span></li>
+          </ul>
+        </div>
+      </dialog>
       <section class="chat-panel" id="chatPanel">
         <div class="welcome" id="welcome">
           <div class="welcome-icon">✦</div><h2>Welcome to DocuMind</h2>

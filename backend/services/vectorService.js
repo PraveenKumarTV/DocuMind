@@ -84,6 +84,7 @@ async function insertChunks(chunks, embeddings) {
       documentId: chunk.documentId,
       filename: chunk.filename,
       text: chunk.text,
+      sectionTitle: chunk.sectionTitle || null,
       chunkIndex: chunk.chunkIndex,
       pageNumber: chunk.pageNumber == null ? -1 : chunk.pageNumber,
       uploadTimestamp: chunk.uploadedAt || new Date().toISOString()
@@ -101,6 +102,8 @@ async function searchSimilarChunks(queryEmbedding, topK = Number(process.env.TOP
   }
   await initializeCollection(queryEmbedding.length);
 
+  if (Array.isArray(documentIds) && documentIds.length === 0) return [];
+
   let filter;
   if (documentIds?.length) {
     filter = documentIds.length === 1
@@ -115,12 +118,13 @@ async function searchSimilarChunks(queryEmbedding, topK = Number(process.env.TOP
       with_payload: true,
       ...(filter ? { filter } : {})
     });
-    return results.map(result => ({
+    return results.filter(result => !Array.isArray(documentIds) || documentIds.includes(result.payload?.documentId)).map(result => ({
       id: String(result.id),
       text: result.payload?.text || '',
       metadata: {
         documentId: result.payload?.documentId,
         filename: result.payload?.filename,
+        sectionTitle: result.payload?.sectionTitle || null,
         chunkIndex: result.payload?.chunkIndex,
         pageNumber: result.payload?.pageNumber > 0 ? result.payload.pageNumber : null,
         uploadTimestamp: result.payload?.uploadTimestamp
@@ -128,6 +132,94 @@ async function searchSimilarChunks(queryEmbedding, topK = Number(process.env.TOP
       score: result.score
     }));
   } catch (error) { throw qdrantError('similarity search', error); }
+}
+
+function tokenize(text) {
+  return String(text || '').toLowerCase().match(/[\p{L}\p{N}]+(?:[._/-][\p{L}\p{N}]+)*/gu) || [];
+}
+
+function keywordFilter(documentIds) {
+  if (!Array.isArray(documentIds)) return undefined;
+  if (!documentIds.length) return null;
+  return { must: [{ key: 'documentId', match: documentIds.length === 1
+    ? { value: documentIds[0] }
+    : { any: documentIds } }] };
+}
+
+async function keywordSearch(queryText, limit, documentIds) {
+  const filter = keywordFilter(documentIds);
+  if (filter === null) return [];
+  const client = getQdrantClient();
+  const documents = [];
+  let offset;
+  const configuredLimit = Number(process.env.KEYWORD_SCAN_LIMIT || 10000);
+  const scanLimit = Number.isFinite(configuredLimit) && configuredLimit > 0 ? Math.floor(configuredLimit) : 10000;
+  do {
+    const page = await client.scroll(collectionName(), {
+      ...(filter ? { filter } : {}), limit: Math.min(256, scanLimit - documents.length), offset,
+      with_payload: true, with_vector: false
+    });
+    documents.push(...(page.points || []).filter(point => !Array.isArray(documentIds) || documentIds.includes(point.payload?.documentId)));
+    offset = page.next_page_offset;
+  } while (offset && documents.length < scanLimit);
+
+  const queryTerms = tokenize(queryText);
+  if (!queryTerms.length || !documents.length) return [];
+  const tokenized = documents.map(point => ({ point, terms: tokenize(point.payload?.text) }));
+  const averageLength = tokenized.reduce((total, item) => total + item.terms.length, 0) / tokenized.length || 1;
+  const frequencies = new Map();
+  for (const term of new Set(queryTerms)) {
+    frequencies.set(term, tokenized.reduce((total, item) => total + Number(item.terms.includes(term)), 0));
+  }
+  const k1 = 1.2;
+  const b = 0.75;
+  return tokenized.map(({ point, terms }) => {
+    const counts = new Map();
+    for (const term of terms) counts.set(term, (counts.get(term) || 0) + 1);
+    const score = queryTerms.reduce((sum, term) => {
+      const tf = counts.get(term) || 0;
+      if (!tf) return sum;
+      const df = frequencies.get(term) || 0;
+      const idf = Math.log(1 + (tokenized.length - df + 0.5) / (df + 0.5));
+      return sum + idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * terms.length / averageLength));
+    }, 0);
+    return { point, score };
+  }).filter(item => item.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, limit)
+    .map(({ point, score }) => ({
+      id: String(point.id), text: point.payload?.text || '',
+      metadata: {
+        documentId: point.payload?.documentId, filename: point.payload?.filename,
+        sectionTitle: point.payload?.sectionTitle || null, chunkIndex: point.payload?.chunkIndex,
+        pageNumber: point.payload?.pageNumber > 0 ? point.payload.pageNumber : null,
+        uploadTimestamp: point.payload?.uploadTimestamp
+      }, keywordScore: score
+    }));
+}
+
+async function searchHybridChunks(queryEmbedding, queryText, limit = Number(process.env.RERANK_CANDIDATES || 15), documentIds = null) {
+  if (Array.isArray(documentIds) && documentIds.length === 0) return [];
+  const [semantic, keyword] = await Promise.all([
+    searchSimilarChunks(queryEmbedding, limit, documentIds),
+    keywordSearch(queryText, limit, documentIds).catch(error => {
+      console.warn(`Keyword retrieval unavailable; using dense results: ${error.message}`);
+      return [];
+    })
+  ]);
+  const fused = new Map();
+  const rrfConstant = 60;
+  const addRanked = (items, branch) => items.forEach((item, index) => {
+    const key = `${item.metadata.documentId || ''}:${item.id}`;
+    const current = fused.get(key) || { ...item, fusionScore: 0 };
+    current.fusionScore += 1 / (rrfConstant + index + 1);
+    if (branch === 'semantic') current.score = item.score;
+    if (!current.keywordScore && item.keywordScore) current.keywordScore = item.keywordScore;
+    fused.set(key, current);
+  });
+  addRanked(semantic, 'semantic');
+  addRanked(keyword, 'keyword');
+  return [...fused.values()].sort((left, right) => right.fusionScore - left.fusionScore).slice(0, limit);
 }
 
 async function getIndexedChunkIndexes(documentId) {
@@ -184,6 +276,7 @@ module.exports = {
   initializeCollection,
   insertChunks,
   searchSimilarChunks,
+  searchHybridChunks,
   deleteDocumentVectors,
   checkQdrantConnection,
   getIndexedChunkIndexes,

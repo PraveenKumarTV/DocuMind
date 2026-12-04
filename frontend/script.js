@@ -54,4 +54,14 @@ $('questionInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!e
 function newChat(){conversationId=null;$('messages').innerHTML='';$('welcome').style.display='block';$('chatTitle').textContent='New conversation'}$('newChat').onclick=newChat;$('clearChat').onclick=newChat;
 document.querySelectorAll('.suggestions button').forEach(button=>button.onclick=()=>{$('questionInput').value=button.textContent;$('chatForm').requestSubmit()});
 
+const ragFeaturesDialog=$('ragFeaturesDialog');
+$('ragFeaturesButton').addEventListener('click',()=>{
+  if(typeof ragFeaturesDialog.showModal==='function')ragFeaturesDialog.showModal();
+  else ragFeaturesDialog.setAttribute('open','');
+});
+$('closeRagFeatures').addEventListener('click',()=>ragFeaturesDialog.close?.()||ragFeaturesDialog.removeAttribute('open'));
+ragFeaturesDialog.addEventListener('click',event=>{
+  if(event.target===ragFeaturesDialog)ragFeaturesDialog.close?.();
+});
+
 checkHealth();loadDocuments();

@@ -1,0 +1,14 @@
+[
+  {"id":"fact-definition","type":"factual","question":"What is fog computing?","expectedDocument":"fog-notes","expectedPage":1,"answerTerms":["fog","computing"]},
+  {"id":"exact-acronym","type":"exact-keyword","question":"What does MQTT stand for?","expectedDocument":"iot-notes","expectedPage":3,"answerTerms":["mqtt","telemetry"]},
+  {"id":"formula","type":"exact-keyword","question":"What is the CAP theorem?","expectedDocument":"distributed-systems","expectedPage":5,"answerTerms":["consistency","availability"]},
+  {"id":"exam-a1","type":"exam-label","question":"Explain A1 from the uploaded exam.","expectedDocument":"fog-exam","expectedPage":2,"answerTerms":["fog","node"]},
+  {"id":"exam-q2","type":"exam-label","question":"Answer Q2.","expectedDocument":"network-exam","expectedPage":4,"answerTerms":["network","protocol"]},
+  {"id":"exam-part-a","type":"exam-label","question":"Summarize Part A.","expectedDocument":"cloud-exam","expectedPage":1,"answerTerms":["cloud","service"]},
+  {"id":"compare-edge-cloud","type":"comparison","question":"Compare edge computing and cloud computing, including latency and scalability.","expectedDocument":"edge-cloud-notes","expectedPage":6,"answerTerms":["latency","scalability"]},
+  {"id":"compare-sql-nosql","type":"comparison","question":"What are the differences between SQL and NoSQL databases?","expectedDocument":"database-notes","expectedPage":8,"answerTerms":["schema","relational"]},
+  {"id":"date-history","type":"exact-keyword","question":"When was the first version of HTTP/2 standardized?","expectedDocument":"web-history","expectedPage":7,"answerTerms":["2015","http"]},
+  {"id":"multi-part-security","type":"multi-part","question":"Define encryption and explain how a digital signature differs from it.","expectedDocument":"security-notes","expectedPage":9,"answerTerms":["encryption","signature"]},
+  {"id":"factual-qos","type":"factual","question":"Name two quality-of-service metrics in the document.","expectedDocument":"network-notes","expectedPage":10,"answerTerms":["latency","packet"]},
+  {"id":"out-of-scope","type":"unanswerable","question":"What is the author's personal phone number?","expectedDocument":null,"expectedPage":null,"answerTerms":[]}
+]

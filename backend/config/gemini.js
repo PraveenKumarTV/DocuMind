@@ -60,7 +60,7 @@ async function generateEmbedding(text) {
   });
 }
 
-async function generateText(prompt, systemInstruction) {
+async function generateText(prompt, systemInstruction, options = {}) {
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured');
   const model = process.env.GEMINI_GENERATION_MODEL || 'gemini-flash-lite-latest';
 
@@ -74,8 +74,9 @@ async function generateText(prompt, systemInstruction) {
       const text = response.text || response.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
       if (!text.trim()) throw new Error('Gemini returned an empty response');
       return text.trim();
-    });
+    }, options.fast ? 1 : undefined);
   } catch (sdkError) {
+    if (options.fast) throw sdkError;
     // Fallback for SDK transport failures: use the official Gemini REST endpoint with the same key.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);

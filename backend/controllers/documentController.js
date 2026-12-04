@@ -47,7 +47,7 @@ async function upload(req, res, next) {
         continue;
       }
 
-      const vector = await embedText(chunk.text);
+      const vector = await embedText(chunk.embeddingText || chunk.text);
       await insertChunks([chunk], [vector]);
       metadata.processedChunks += 1;
       metadata.remainingChunks = chunks.length - metadata.processedChunks;
