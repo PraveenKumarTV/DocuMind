@@ -18,10 +18,10 @@
         </div>
         <div id="documentList" class="document-list"></div>
         <div class="upload-zone" id="uploadZone">
-          <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
-          <div class="upload-icon">↥</div><strong>Drop PDFs here</strong><span>or</span>
+          <input type="file" id="fileInput" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/bmp,.bmp,image/tiff,.tif,.tiff,image/gif,.gif,image/webp,.webp" multiple hidden>
+          <div class="upload-icon">↥</div><strong>Drop PDFs or images here</strong><span>or</span>
           <button id="browseFiles" type="button">Browse files</button>
-          <small id="uploadStatus">PDF, up to 10 MB</small>
+          <small id="uploadStatus">PDF or JPG, PNG, BMP, TIFF, GIF · 10 MB app limit; OCR plan limit applies</small>
         </div>
       </section>
       <div class="connection"><i id="connectionDot"></i><span id="connectionText">Checking connection</span></div>
@@ -50,7 +50,7 @@
       <section class="chat-panel" id="chatPanel">
         <div class="welcome" id="welcome">
           <div class="welcome-icon">✦</div><h2>Welcome to DocuMind</h2>
-          <p>Upload a PDF, then ask questions grounded in its content.</p>
+          <p>Ask about your documents or general topics. Answers beyond uploaded content are labeled as general knowledge.</p>
           <div class="suggestions"><button>Summarize the main ideas</button><button>What are the key findings?</button><button>Explain this document simply</button></div>
         </div>
         <div class="messages" id="messages"></div>
@@ -58,7 +58,7 @@
       <footer class="composer-wrap">
         <div class="scope-bar" id="scopeBar" aria-live="polite"><span>Answering from</span><strong id="scopeLabel">All stored documents</strong></div>
         <form class="composer" id="chatForm">
-          <textarea id="questionInput" rows="1" placeholder="Ask a question about your documents..."></textarea>
+          <textarea id="questionInput" rows="1" placeholder="Ask about your documents or any topic..."></textarea>
           <button class="send-button" id="sendButton" type="submit" aria-label="Send message">➤</button>
         </form>
       </footer>

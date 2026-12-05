@@ -20,8 +20,20 @@ const upload = multer({
   storage,
   limits: { fileSize: maxMb * 1024 * 1024 },
   fileFilter(req, file, callback) {
-    if (path.extname(file.originalname).toLowerCase() !== '.pdf' || file.mimetype !== 'application/pdf') {
-      const error = new Error('Only PDF files are allowed'); error.statusCode = 400; return callback(error);
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (extension === '.webp' || file.mimetype === 'image/webp') {
+      const error = new Error('WEBP images are not supported by OCR.space. Please upload JPG, PNG, BMP, TIFF, or GIF instead.'); error.statusCode = 400; return callback(error);
+    }
+    const imageTypes = {
+      '.jpg': ['image/jpeg', 'image/jpg'], '.jpeg': ['image/jpeg', 'image/jpg'],
+      '.png': ['image/png'], '.bmp': ['image/bmp', 'image/x-ms-bmp'],
+      '.tif': ['image/tiff', 'image/tif'], '.tiff': ['image/tiff', 'image/tif'],
+      '.gif': ['image/gif']
+    };
+    const isPdf = extension === '.pdf' && file.mimetype === 'application/pdf';
+    const isImage = imageTypes[extension]?.includes(file.mimetype);
+    if (!isPdf && !isImage) {
+      const error = new Error('Upload a PDF or a JPG, JPEG, PNG, BMP, TIFF, or GIF image. WEBP is not supported by OCR.space.'); error.statusCode = 400; return callback(error);
     }
     callback(null, true);
   }
@@ -31,6 +43,8 @@ const router = express.Router();
 router.use(requireSessionContext);
 router.post('/upload', upload.single('pdf'), documentController.upload);
 router.get('/', documentController.list);
+router.post('/:id/retry-ocr', documentController.retryOcr);
+router.get('/:id/preview', documentController.preview);
 router.get('/:id', documentController.getOne);
 router.delete('/:id', documentController.remove);
 

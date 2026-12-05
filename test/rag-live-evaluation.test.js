@@ -20,9 +20,8 @@ const { answerQuestion } = require('../backend/services/ragService');
       const hasTerms = Array.isArray(item.answerTerms) && item.answerTerms.length
         ? item.answerTerms.filter(term => output.answer.toLowerCase().includes(String(term).toLowerCase())).length / item.answerTerms.length
         : null;
-      const isRefusal = /do not provide enough relevant information|do not contain enough information|unable to find/i.test(output.answer);
-      const faithful = expectedFound ? output.sources.every(source => item.documentIds.includes(source.documentId))
-        : output.sources.length === 0 && isRefusal;
+      const allowedDocumentIds = new Set(item.documentIds || []);
+      const faithful = output.sources.every(source => allowedDocumentIds.has(source.documentId));
       results.push({ hit: expectedFound, reciprocalRank: expectedFound ? 1 / (sourceIndex + 1) : 0, faithful, relevance: hasTerms });
     }
 

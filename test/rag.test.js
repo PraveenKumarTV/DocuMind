@@ -38,20 +38,23 @@ describe('Educational RAG response', () => {
     expect(result.sources[0]).toMatchObject({ documentId: 'd1', filename: 'fog.pdf', pageNumber: 4 });
   });
 
-  test('keeps answers strictly within selected document context', async () => {
+  test('answers from general knowledge when selected documents have no relevant evidence', async () => {
     mockSearchChunks.mockResolvedValue([]);
     const result = await answerQuestion('What is in this PDF?', ['d1']);
-    expect(result.answer).toContain('selected PDFs do not provide enough relevant information');
+    expect(result.answer).toContain('supplementary');
     expect(result.sources).toEqual([]);
-    expect(mockGenerateText).not.toHaveBeenCalled();
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('No relevant content was retrieved');
+    expect(mockGenerateText.mock.calls[0][0]).toContain('general knowledge');
   });
 
-  test('does not search or generate an answer when the session has no available PDFs', async () => {
+  test('answers general questions when the session has no available PDFs without querying the vector store', async () => {
     const result = await answerQuestion('What does the document say?', []);
-    expect(result.answer).toContain('No completed PDFs have been uploaded in this session');
+    expect(result.answer).toContain('supplementary');
     expect(mockEmbedText).not.toHaveBeenCalled();
     expect(mockSearchChunks).not.toHaveBeenCalled();
-    expect(mockGenerateText).not.toHaveBeenCalled();
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+    expect(result.sources).toEqual([]);
   });
 
   test('drops any search result outside the authorized document IDs', async () => {
@@ -87,18 +90,19 @@ describe('Educational RAG response', () => {
     expect(result.sources.length).toBeGreaterThan(0);
   });
 
-  test('handles partial context by requesting supplementary explanation', async () => {
+  test('allows general knowledge for incomplete context even when a document subset is selected', async () => {
     mockSearchChunks.mockResolvedValue([{ id: 'c2', text: 'Fog computing reduces latency near edge devices.', metadata: { documentId: 'd1', filename: 'fog.pdf', pageNumber: 5 }, score: 0.50 }]);
     await answerQuestion('Explain the benefits of fog computing', ['d1']);
     const prompt = mockGenerateText.mock.calls[0][0];
-    expect(prompt).toContain('supplement');
+    expect(prompt).toContain('Supplementary explanation (general knowledge)');
+    expect(prompt).toContain('already been restricted to this user\'s session and selected files');
   });
 
-  test('does not invent PDF sources for unrelated empty retrieval', async () => {
+  test('answers unrelated questions from general knowledge without inventing PDF sources', async () => {
     mockSearchChunks.mockResolvedValue([]);
     const result = await answerQuestion('Explain quantum chemistry', ['d1']);
-    expect(mockGenerateText).not.toHaveBeenCalled();
-    expect(result.answer).toContain('selected PDFs do not provide enough relevant information');
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('No relevant content was retrieved');
     expect(result.sources).toEqual([]);
   });
 

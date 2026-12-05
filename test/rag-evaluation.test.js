@@ -61,12 +61,12 @@ describe('offline RAG evaluation', () => {
     expect(answerTermCoverage(answer, ['mqtt', 'consistency'])).toBe(0.5);
   });
 
-  test('strict selected-only mode refuses without evidence and returns no fabricated citations', async () => {
+  test('answers without retrieved evidence using general knowledge and returns no fabricated citations', async () => {
     mockSearchChunks.mockResolvedValue([]);
     const result = await answerQuestion(fixture.find(item => item.id === 'out-of-scope').question, ['session-doc']);
-    expect(result.answer).toMatch(/selected PDFs do not provide enough relevant information/i);
+    expect(mockGenerateText).toHaveBeenCalledTimes(1);
+    expect(mockGenerateText.mock.calls[0][0]).toContain('general knowledge');
     expect(result.sources).toEqual([]);
-    expect(mockGenerateText).not.toHaveBeenCalled();
   });
 
   test('answers supported factual cases and returns only retrieved source citations', async () => {
