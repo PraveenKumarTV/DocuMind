@@ -129,7 +129,7 @@ function chunkDocument(documentId, filename, text, pageCount = null) {
     }
   });
   if (!chunks.length) {
-    const error = new Error('The PDF contains no extractable text. Scanned PDFs require OCR, which is not supported in this version.');
+    const error = new Error('The document contains no extractable text.');
     error.statusCode = 400;
     throw error;
   }

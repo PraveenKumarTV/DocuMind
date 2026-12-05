@@ -18,10 +18,10 @@
         </div>
         <div id="documentList" class="document-list"></div>
         <div class="upload-zone" id="uploadZone">
-          <input type="file" id="fileInput" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/bmp,.bmp,image/tiff,.tif,.tiff,image/gif,.gif,image/webp,.webp" multiple hidden>
-          <div class="upload-icon">↥</div><strong>Drop PDFs or images here</strong><span>or</span>
+          <input type="file" id="fileInput" accept=".pdf,.docx,.odt,.xlsx,.ods,.csv,.pptx,.odp,.jpg,.jpeg,.png,.bmp,.tif,.tiff,.gif" multiple hidden>
+          <div class="upload-icon">↥</div><strong>Drop documents or images here</strong><span>or</span>
           <button id="browseFiles" type="button">Browse files</button>
-          <small id="uploadStatus">PDF or JPG, PNG, BMP, TIFF, GIF · 10 MB app limit; OCR plan limit applies</small>
+          <small id="uploadStatus">PDF, DOCX, XLSX, PPTX, ODT/ODS/ODP, CSV, or JPG/PNG/BMP/TIFF/GIF · 10 MB max</small>
         </div>
       </section>
       <div class="connection"><i id="connectionDot"></i><span id="connectionText">Checking connection</span></div>
@@ -38,12 +38,12 @@
             </div>
             <button class="rag-features-close" id="closeRagFeatures" type="button" aria-label="Close core features">×</button>
           </div>
-          <p class="rag-features-intro">RAG finds useful passages in your PDFs, then uses those passages to shape an answer.</p>
+          <p class="rag-features-intro">RAG finds useful passages in your uploaded documents, then uses those passages to shape an answer.</p>
           <ul class="rag-feature-list">
             <li><span class="rag-feature-icon" aria-hidden="true">⌘</span><span><strong>Structure-aware reading</strong><small>Sections, exam questions, and tables stay together with page context.</small></span></li>
             <li><span class="rag-feature-icon" aria-hidden="true">⌕</span><span><strong>Meaning + exact matches</strong><small>Semantic search combines with keyword matching for codes and key terms.</small></span></li>
             <li><span class="rag-feature-icon" aria-hidden="true">↗</span><span><strong>Relevant passages first</strong><small>Candidate passages are checked for question relevance before answering.</small></span></li>
-            <li><span class="rag-feature-icon" aria-hidden="true">✓</span><span><strong>Answers stay in scope</strong><small>Sources are limited to your session and selected PDFs.</small></span></li>
+            <li><span class="rag-feature-icon" aria-hidden="true">✓</span><span><strong>Answers stay in scope</strong><small>Sources are limited to your session and selected documents.</small></span></li>
           </ul>
         </div>
       </dialog>

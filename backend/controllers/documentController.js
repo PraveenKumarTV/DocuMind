@@ -7,6 +7,7 @@ const { embedText } = require('../services/embeddingService');
 const { insertChunks, getIndexedChunkIndexes, deleteDocumentVectors } = require('../services/vectorService');
 const { parseWithOcrSpace } = require('../services/ocrService');
 const { analyzeExtractedText } = require('../services/documentAnalysisService');
+const { extractOffice, categoryForExtension } = require('../services/officeService');
 
 const documents = new Map();
 const imagePaths = new Map();
@@ -59,15 +60,16 @@ async function completeOcr(metadata, filePath, fileName, composeText) {
 }
 
 async function upload(req, res, next) {
-  if (!req.file) return res.status(400).json({ success: false, error: 'A PDF or supported image file is required' });
+  if (!req.file) return res.status(400).json({ success: false, error: 'A supported document or image file is required' });
   const documentId = randomUUID();
   const filePath = req.file.path;
   const image = isImage(req.file.originalname);
+  const fileType = categoryForExtension(req.file.originalname);
   const metadata = {
     id: documentId,
     sessionId: req.sessionId,
     filename: req.file.originalname,
-    fileType: image ? 'image' : 'pdf',
+    fileType,
     uploadedAt: new Date().toISOString(),
     pageCount: null,
     chunkCount: 0,
@@ -82,7 +84,7 @@ async function upload(req, res, next) {
       await completeOcr(metadata, filePath, req.file.originalname);
       extractedText = metadata.ocrText;
       imagePaths.set(documentId, filePath);
-    } else {
+    } else if (fileType === 'pdf') {
       try {
         const extracted = await extractPdf(filePath);
         metadata.pageCount = extracted.pageCount;
@@ -106,6 +108,10 @@ async function upload(req, res, next) {
         await completeOcr(metadata, filePath, req.file.originalname);
         extractedText = metadata.ocrText;
       }
+    } else {
+      extractedText = await extractOffice(filePath, req.file.originalname);
+      metadata.pageCount = null;
+      metadata.documentAnalysis = await analyzeExtractedText(extractedText);
     }
 
     if (extractedText.trim()) await indexExtractedText(metadata, extractedText, metadata.pageCount);

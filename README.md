@@ -9,8 +9,8 @@ https://documind-9m19.onrender.com/
 
 ```mermaid
 flowchart LR
-  Upload[PDF or image upload] --> Detect[Detect file type]
-  Detect --> Extract[Native PDF text extraction]
+  Upload[PDF, Office, CSV or image upload] --> Detect[Detect file type]
+  Detect --> Extract[Native PDF or Office text extraction]
   Detect --> OCR[OCR.space for images and scanned PDFs]
   Extract --> Chunk[Structure-aware contextual chunks]
   OCR --> Chunk
@@ -34,7 +34,7 @@ flowchart LR
 - Google Gemini SDK
 - `@qdrant/js-client-rest`
 - Qdrant Cloud
-- Multer and pdf-parse
+- Multer, pdf-parse, and officeparser
 - HTML, CSS, and vanilla JavaScript
 
 ## Qdrant Cloud Setup
@@ -96,6 +96,9 @@ ENABLE_QUERY_EXPANSION=true
 KEYWORD_SCAN_LIMIT=10000
 CHAT_HISTORY_WINDOW=12
 MAX_UPLOAD_MB=10
+MAX_EXTRACTED_TEXT_CHARS=1000000
+OFFICE_MAX_UNCOMPRESSED_MB=100
+OFFICE_MAX_ZIP_ENTRIES=2000
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX=100
 ```
@@ -148,7 +151,7 @@ Docker is not required for Qdrant Cloud.
 
 ## API
 
-- `POST /api/documents/upload` (PDF, JPG/JPEG, PNG, BMP, TIFF, GIF; WEBP is not supported)
+- `POST /api/documents/upload` (PDF, DOCX/ODT, XLSX/ODS/CSV, PPTX/ODP, JPG/JPEG, PNG, BMP, TIFF, GIF)
 - `POST /api/documents/:id/retry-ocr` (retry a failed image scan)
 - `GET /api/documents/:id/preview` (session-scoped uploaded-image preview)
 - `GET /api/documents`
@@ -176,7 +179,11 @@ npm run test:qdrant
 - Network timeout: verify network access and the cluster status.
 - Collection unavailable: verify cluster permissions and collection name.
 
-## Image OCR and privacy
+## Supported uploads, Office extraction, and privacy
+
+DocuMind accepts PDF, DOCX/ODT Word documents, XLSX/ODS/CSV spreadsheets, PPTX/ODP presentations, and JPG/JPEG, PNG, BMP, TIFF, and GIF images. Text files from supported formats are sent through the existing chunking, Gemini embedding, and Qdrant indexing pipeline, so they can be selected and queried like PDFs. DOCX/XLSX/PPTX and OpenDocument files are parsed by `officeparser`; CSV is read as UTF-8. Legacy binary DOC/XLS/PPT, macro-enabled Office formats, and WEBP are not supported. Save legacy files to a supported modern format first.
+
+The upload limit is controlled by `MAX_UPLOAD_MB` (default 10 MB). Office archives are checked before parsing, with `OFFICE_MAX_UNCOMPRESSED_MB` (default 100 MB) and `OFFICE_MAX_ZIP_ENTRIES` (default 2,000) bounds. Extracted text is limited by `MAX_EXTRACTED_TEXT_CHARS` (default 1,000,000 characters). These limits help prevent excessive memory use on malformed or unusually large documents.
 
 Image uploads use OCR.space from the backend; the OCR API key is never sent to the browser. Add `OCR_SPACE_API_KEY` to the server `.env` file. The default language is `eng`, and OCR.space Engine 2 is used by default. Configure `OCR_SPACE_LANGUAGE`, `OCR_SPACE_ENGINE`, `OCR_SPACE_TIMEOUT_MS`, `OCR_SPACE_MAX_FILE_MB`, `OCR_SPACE_CONCURRENCY`, or `OCR_SPACE_ENDPOINT` as needed. OCR requests are serialized by default to respect provider limits. The default OCR size limit of 1 MB matches OCR.space's free-tier file limit; check your OCR.space plan before raising it. OCR.space currently documents JPG/JPEG, PNG, BMP, TIFF, and GIF support; WEBP is rejected with a clear message. The free plan also has a PDF page limit and request quota, so larger scanned PDFs or high-volume use may require another plan.
 

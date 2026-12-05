@@ -7,7 +7,8 @@ const { requireSessionContext } = require('../middleware/sessionContext');
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
-const maxMb = Number(process.env.MAX_UPLOAD_MB || 10);
+const configuredMaxMb = Number(process.env.MAX_UPLOAD_MB || 10);
+const maxMb = Number.isFinite(configuredMaxMb) && configuredMaxMb > 0 ? configuredMaxMb : 10;
 
 const storage = multer.diskStorage({
   destination: uploadDir,
@@ -30,10 +31,21 @@ const upload = multer({
       '.tif': ['image/tiff', 'image/tif'], '.tiff': ['image/tiff', 'image/tif'],
       '.gif': ['image/gif']
     };
-    const isPdf = extension === '.pdf' && file.mimetype === 'application/pdf';
-    const isImage = imageTypes[extension]?.includes(file.mimetype);
-    if (!isPdf && !isImage) {
-      const error = new Error('Upload a PDF or a JPG, JPEG, PNG, BMP, TIFF, or GIF image. WEBP is not supported by OCR.space.'); error.statusCode = 400; return callback(error);
+    const acceptedTypes = {
+      '.pdf': ['application/pdf'],
+      '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
+      '.odt': ['application/vnd.oasis.opendocument.text', 'application/zip'],
+      '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+      '.ods': ['application/vnd.oasis.opendocument.spreadsheet', 'application/zip'],
+      '.csv': ['text/csv', 'application/csv', 'text/plain', 'application/vnd.ms-excel'],
+      '.pptx': ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
+      '.odp': ['application/vnd.oasis.opendocument.presentation', 'application/zip'],
+      ...imageTypes
+    };
+    const allowedMimes = acceptedTypes[extension];
+    const mimeMatches = allowedMimes?.includes(file.mimetype) || file.mimetype === 'application/octet-stream';
+    if (!allowedMimes || !mimeMatches) {
+      const error = new Error('Supported files: PDF; DOCX/ODT; XLSX/ODS/CSV; PPTX/ODP; JPG, PNG, BMP, TIFF, and GIF. Legacy DOC/XLS/PPT and WEBP are not supported.'); error.statusCode = 400; return callback(error);
     }
     callback(null, true);
   }
